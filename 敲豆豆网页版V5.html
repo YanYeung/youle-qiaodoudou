@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>有乐敲豆豆生成器-专业定制版</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <style>
+        body {
+            margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f6f9; color: #0f172a; 
+            display: flex; height: 100vh; overflow: hidden;
+        }
+        
+        /* 左侧参数面板 */
+        #panel {
+            width: 340px; background-color: #ffffff; padding: 20px;
+            box-sizing: border-box; display: flex; flex-direction: column;
+            gap: 12px; box-shadow: 4px 0 15px rgba(0,0,0,0.05); border-right: 1px solid #cbd5e1; z-index: 10; overflow-y: auto;
+        }
+        #panel::-webkit-scrollbar, #right-panel::-webkit-scrollbar { width: 6px; }
+        #panel::-webkit-scrollbar-thumb, #right-panel::-webkit-scrollbar-thumb { background-color: #ced4da; border-radius: 3px; }
+        
+        /* 右侧色彩与编辑面板 */
+        #right-panel {
+            width: 350px; background-color: #ffffff; padding: 20px;
+            box-sizing: border-box; display: flex; flex-direction: column;
+            gap: 12px; box-shadow: -4px 0 15px rgba(0,0,0,0.05); border-left: 1px solid #cbd5e1; z-index: 10; overflow-y: auto;
+        }
+        
+        #viewer {
+            flex-grow: 1; position: relative; background-color: #eaedf1;
+            display: flex; justify-content: center; align-items: center; padding: 20px;
+            box-sizing: border-box; overflow: auto;
+        }
+        #preview-canvas {
+            max-width: 100%; max-height: 100%;
+            width: auto;  
+            height: auto; 
+            object-fit: contain; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            background-color: #ffffff;
+            display: none;
+            cursor: crosshair;
+            background-image: linear-gradient(45deg, #f0f2f5 25%, transparent 25%), 
+                              linear-gradient(-45deg, #f0f2f5 25%, transparent 25%), 
+                              linear-gradient(45deg, transparent 75%, #f0f2f5 75%), 
+                              linear-gradient(-45deg, transparent 75%, #f0f2f5 75%);
+            background-size: 20px 20px;
+            border: 1px solid #cbd5e1;
+        }
+        #placeholder-text { color: #64748b; font-size: 16px; font-weight: bold; }
+
+        h2, h3 { margin: 0 0 5px 0; color: #0284c7; } 
+        h2 { font-size: 18px; border-bottom: 2px solid #0284c7; padding-bottom: 6px; margin-bottom: 10px;}
+        h3 { font-size: 14px; margin-top: 5px; border-left: 3px solid #0284c7; padding-left: 6px;}
+        
+        .control-group { display: flex; flex-direction: column; gap: 4px; }
+        .size-row { display: flex; gap: 10px; }
+        .size-row .control-group { flex: 1; }
+        
+        label { font-size: 12px; color: #1e293b; font-weight: 600; } 
+        
+        input[type="text"], input[type="number"], select, button {
+            padding: 8px 10px; border-radius: 4px; border: 1px solid #94a3b8;
+            background-color: #ffffff; color: #0f172a; font-size: 13px; outline: none;
+            width: 100%; box-sizing: border-box; font-weight: 500;
+        }
+        input[type="text"]:focus, input[type="number"]:focus, select:focus { 
+            border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2,132,199,0.15); 
+        }
+        input[type="file"] { 
+            padding: 5px; background-color: #f8fafc; border: 1px dashed #94a3b8; font-size: 12px; cursor: pointer; color: #0f172a;
+        }
+        input[type="range"] { width: 100%; margin: 4px 0; accent-color: #0284c7; }
+        select { cursor: pointer; padding: 8px 10px; font-weight: bold; }
+        
+        .color-picker-wrapper { display: flex; align-items: center; gap: 10px; }
+        input[type="color"] {
+            -webkit-appearance: none; border: none; width: 45px; height: 32px; 
+            border-radius: 4px; cursor: pointer; background: none; padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type="color"]::-webkit-color-swatch { border: 1px solid #94a3b8; border-radius: 4px; }
+
+        button {
+            background-color: #0284c7; color: #fff; cursor: pointer; border: none; font-weight: bold;
+            transition: background 0.2s; margin-top: 5px; padding: 10px;
+        }
+        button:hover { background-color: #0369a1; }
+        button:disabled { background-color: #e2e8f0; color: #94a3b8; cursor: not-allowed; border: 1px solid #cbd5e1; }
+        
+        #stats-container { margin-top: 5px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
+        
+        .toggle-all-bar { display: flex; align-items: center; gap: 6px; margin: 6px 0; background: #f1f5f9; padding: 6px 8px; border-radius: 4px; border: 1px solid #cbd5e1;}
+        .toggle-all-bar label { cursor: pointer; font-weight: bold; color: #0284c7; font-size: 12px; }
+
+        #color-list { max-height: 520px; overflow-y: auto; padding-right: 5px; }
+        .color-rank { 
+            display: flex; align-items: center; margin-bottom: 6px; font-size: 12px; 
+            color: #0f172a; transition: background 0.2s, opacity 0.2s; 
+            padding: 4px; border-radius: 4px;
+        }
+        .color-rank:hover { background-color: #f1f5f9; }
+        .color-value-control {
+            position: relative; display: inline-flex; align-items: center;
+            min-width: 82px; min-height: 26px; margin-left: 0;
+        }
+        .color-hex-label {
+            position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+            width: 82px; min-height: 26px; padding: 2px 6px;
+            border-radius: 4px; border: 1px solid rgba(15,23,42,0.18);
+            font-family: monospace; font-size: 13px; font-weight: bold;
+            cursor: pointer; text-decoration: none; box-sizing: border-box; pointer-events: none;
+        }
+        .color-value-control input[type="color"] {
+            position: absolute; inset: 0; z-index: 1; width: 82px !important; height: 26px !important;
+            opacity: 1; cursor: pointer; border: 0; padding: 0; margin: 0; border-radius: 4px;
+        }
+        .color-value-control input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        .color-value-control input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(15,23,42,0.18); border-radius: 4px; }
+        .color-checkbox, #toggle-all-colors { width: 16px !important; height: 16px !important; margin-right: 8px; cursor: pointer; }
+        
+        .left-color-shell { display: flex; align-items: center; justify-content: center; border-radius: 4px; margin-right: 8px; flex-shrink: 0; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1); }
+        .color-swatch { width: 22px; height: 22px; border-radius: 2px; border: none; cursor: pointer; }
+        .left-color-shell input[type="color"] { width: 22px; height: 22px; border: none; outline: none; border-radius: 2px; }
+        .left-color-shell input[type="color"]::-webkit-color-swatch { border: none; border-radius: 2px; }
+        .left-color-shell input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+
+        .color-count { margin-left: auto; font-weight: bold; color: #0f172a; }
+        
+        #crop-modal {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(15, 23, 42, 0.8); display: none; justify-content: center;
+            align-items: center; z-index: 200; flex-direction: column; gap: 20px;
+        }
+        .crop-wrapper { width: 70vw; height: 60vh; background: #f1f5f9; border-radius: 6px; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3); }
+        .crop-wrapper img { max-width: 100%; max-height: 100%; display: block; }
+        .crop-btns { display: flex; gap: 20px; width: 320px; }
+        
+        #hidden-canvas { display: none; }
+        #crop-preview-img { width: 100%; height: 60px; object-fit: contain; background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 4px; }
+        #logo-preview-img { width: 60px; height: 45px; object-fit: contain; background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 4px; display: none; }
+        .editor-tool-row { display: flex; gap: 6px; background-color: #f8fafc; padding: 8px; border-radius: 4px; border: 1px solid #cbd5e1; }
+        .shortcut-tip { font-size: 11px; color: #475569; margin-top: 2px; font-weight: 500; }
+
+        .palette-swatch {
+            width: 25px; height: 25px; border-radius: 4px; border: 1px solid #94a3b8;
+            cursor: pointer; position: relative; transition: transform 0.1s, box-shadow 0.1s;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.15);
+        }
+        .palette-swatch:hover {
+            transform: scale(1.15); z-index: 5; box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        }
+    
+        /* 暗色模式高反差样式优化 */
+        body.dark-mode { background: #0f172a; color: #f8fafc; }
+        body.dark-mode #panel { background: #1e293b; border-right: 1px solid #334155; }
+        body.dark-mode #right-panel { background: #1e293b; border-left: 1px solid #334155; }
+        body.dark-mode #viewer { background: #0b1220; }
+        body.dark-mode label { color: #e2e8f0; }
+        body.dark-mode h2, body.dark-mode h3 { color: #38bdf8; border-color: #38bdf8; }
+        body.dark-mode input[type="text"], body.dark-mode input[type="number"], body.dark-mode select { 
+            background: #334155; color: #ffffff; border-color: #64748b; 
+        }
+        body.dark-mode button:disabled { background-color: #334155; color: #64748b; border-color: #475569; }
+        body.dark-mode .toggle-all-bar { background: #334155; border-color: #475569; }
+        body.dark-mode .toggle-all-bar label { color: #38bdf8; }
+        body.dark-mode .color-rank { color: #f8fafc; }
+        body.dark-mode .color-rank:hover { background-color: #334155; }
+        body.dark-mode .color-count { color: #f8fafc; }
+        body.dark-mode .editor-tool-row { background-color: #334155; border-color: #475569; }
+        body.dark-mode .shortcut-tip { color: #cbd5e1; }
+        body.dark-mode #pixel-info { color: #e2e8f0 !important; }
+        body.dark-mode .palette-swatch { border-color: #475569; }
+        #grid-color-text {
+            display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px;
+            border-radius: 4px; border: 1px solid rgba(15,23,42,0.18);
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="panel">
+        <h2>有乐敲豆豆生成器-专业定制版</h2>
+        <div class="control-group">
+            <label>界面主题</label>
+            <select id="theme-mode">
+                <option value="light">☀️ 亮色模式</option>
+                <option value="dark">🌙 暗色模式</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label style="color: #0284c7; font-weight: bold;">图片/项目名称 (自动应用于PDF与文件名)</label>
+            <input type="text" id="image-name" value="智能创意像素网格" placeholder="请输入作品或项目名称...">
+        </div>
+        
+        <div class="control-group">
+            <label style="color: #d97706;">★ 添加机构/工作室 LOGO (等比例导出)</label>
+            <input type="file" id="logo-loader" accept="image/*">
+            <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px;">
+                <img id="logo-preview-img" src="" alt="Logo预览">
+                <button id="relogo-btn" style="background-color: #64748b; padding: 4px; font-size:11px; margin:0; display:none;" type="button">重新裁剪Logo</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>1. 上传创作图片 (JPG/PNG)</label>
+            <input type="file" id="image-loader" accept="image/*">
+        </div>
+
+        <div class="control-group">
+            <label>主图截取选区预览：</label>
+            <img id="crop-preview-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="等待上传">
+            <button id="recrop-btn" style="background-color: #64748b; padding: 4px; font-size:11px;" disabled type="button">重新裁剪主图</button>
+        </div>
+
+        <div class="size-row">
+            <div class="control-group">
+                <label>2. 预设区域宽 X (mm)</label>
+                <input type="number" id="stl-width" value="120" min="10" max="1000">
+            </div>
+            <div class="control-group">
+                <label>3. 预设区域高 Y (mm)</label>
+                <input type="number" id="stl-height" value="120" min="10" max="1000">
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label style="color:#b45309;">4. 单个网格开孔内径 (mm) [自动刷新]</label>
+            <input type="number" id="pixel-size" value="8" min="2" max="50">
+        </div>
+
+        <div class="control-group">
+            <label style="color:#b45309;">4b. 格栅边框/壁厚 (mm) [自动刷新]</label>
+            <input type="number" id="grid-width" value="1" min="0.2" max="10" step="0.1">
+        </div>
+
+        <div class="control-group">
+            <label style="color:#b45309;">5. 限制最终色彩数量 (0不限制) [自动刷新]</label>
+            <input type="number" id="color-count-limit" value="0" min="0" max="256">
+        </div>
+
+        <div class="control-group">
+            <label style="color:#b45309;">6. 近似颜色合并容差: <span id="color-tolerance-val">30</span> [自动刷新]</label>
+            <input type="range" id="color-tolerance" min="0" max="150" value="30">
+        </div>
+
+        <div class="control-group">
+            <label style="color:#b45309;">7. 抠图处理模式 [自动刷新]</label>
+            <select id="keep-background">
+                <option value="false" selected>去除外部背景（连通域泛洪）</option>
+                <option value="true">保留背景（完整矩形）</option>
+            </select>
+        </div>
+
+        <div class="control-group" id="tolerance-wrapper">
+            <label style="color:#b45309;">背景边缘判定容差: <span id="bg-tolerance-val">35</span> [自动刷新]</label>
+            <input type="range" id="bg-tolerance" min="5" max="150" value="35">
+        </div>
+        
+        <button id="generate-btn" disabled type="button" style="margin-top: 15px; background-color: #0284c7;">手动刷新平面预览</button>
+        <button id="export-pdf-btn" style="background-color: #ea580c;" disabled type="button">导出 A4 PDF 物料图纸单</button>
+        <button id="export-btn" style="background-color: #16a34a;" disabled type="button">导出 内径精准高度格栅 (STL)</button>
+        <button id="save-project-btn" type="button" style="background-color: #7c3aed;">保存当前设置和绘制图片</button>
+        <button id="load-project-btn" type="button" style="background-color: #0f766e;">读取保存 file</button>
+        <input type="file" id="load-project-input" accept="application/json,.json" style="display:none;">
+    </div>
+
+    <div id="viewer">
+        <div id="placeholder-text">等待上传图片并点击“手动刷新平面预览”...</div>
+        <canvas id="preview-canvas"></canvas>
+    </div>
+
+    <div id="right-panel">
+        <h2>手工编辑与色彩管理</h2>
+        
+        <div class="control-group">
+            <label style="color:#0284c7; font-weight:bold;">9. 画布手工编辑交互工具</label>
+            <div class="editor-tool-row">
+                <div style="flex:1;">
+                    <label>模式</label>
+                    <select id="edit-mode" style="padding:4px; font-size:12px;">
+                        <option value="brush" selected>✏️ 画笔着色 (Q)</option>
+                        <option value="eraser">❌ 橡皮擦除 (W)</option>
+                        <option value="picker">🧪 吸管吸色 (R)</option>
+                    </select>
+                </div>
+                <div style="width:70px;">
+                    <label>颜色</label>
+                    <input type="color" id="brush-color-picker" value="#FF0000" style="width:100%; height:26px; margin-top:2px;">
+                </div>
+            </div>
+            <div class="shortcut-tip">键盘快捷键：Q - 画笔 | W - 橡皮擦 | R - 吸管</div>
+            <button id="undo-btn" style="background-color: #475569; padding: 6px; font-size: 12px; margin-top: 4px;" disabled type="button">↩️ 撤回上一步 (Ctrl+Z)</button>
+        </div>
+
+        <div class="control-group" style="border-top: 1px dashed #cbd5e1; padding-top: 10px; margin-top: 4px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                <label style="color:#0284c7; font-weight: bold;">🎨 快捷扩展色板库</label>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                    <input type="color" id="palette-new-color-picker" value="#38BDF8" style="width:28px; height:24px; padding:0; border:1px solid #94a3b8; border-radius:4px; cursor:pointer; background:none; margin:0;" title="调整欲添加的新颜色">
+                    <button id="add-palette-color" style="margin:0; padding: 3px 6px; font-size:11px; width:auto; background-color:#0284c7; height:24px; display:inline-flex; align-items:center;" type="button" title="添加选定的颜色">➕ 添加</button>
+                    <button id="toggle-palette-edit" style="margin:0; padding: 3px 6px; font-size:11px; width:auto; background-color:#64748b; height:24px; display:inline-flex; align-items:center;" type="button">⚙️ 修改</button>
+                </div>
+            </div>
+            <div id="shortcut-palette" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;"></div>
+            <div id="palette-edit-tip" style="font-size: 11px; color: #ef4444; font-weight: bold; margin-top: 4px; display: none;">ℹ️ 当前处于 [修改模式]：点击色块可重设颜色，点击右上角 × 可将其移出面板</div>
+            <div class="shortcut-tip" id="palette-normal-tip">提示：点击色块切画笔；通过上方小色块选色并点 ➕ 即可向库中追加新颜色</div>
+        </div>
+
+        <div class="control-group" style="border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+            <label>8. 调节物理格栅颜色 (全域同步渲染)</label>
+            <div class="color-picker-wrapper">
+                <input type="color" id="grid-color-picker" value="#1e293b">
+                <span id="grid-color-text" style="font-size:13px; font-family:monospace; font-weight: bold;">#1E293B</span>
+            </div>
+        </div>
+
+        <div id="stats-container">
+            <h3>物料格子统计 (点击色块/十六进制可直接选色)</h3>
+            <div id="pixel-info" style="font-size: 11px; color: #475569; margin-bottom: 4px; line-height: 1.4; font-weight: 500;">暂无数据</div>
+            
+            <div class="toggle-all-bar">
+                <input type="checkbox" id="toggle-all-colors" checked>
+                <label id="toggle-all-label" for="toggle-all-colors">全选 / 全不选所有底色</label>
+            </div>
+            
+            <div id="color-list"></div>
+        </div>
+    </div>
+
+    <div id="crop-modal">
+        <div class="crop-wrapper" id="crop-wrapper-node"></div>
+        <div class="crop-btns">
+            <button id="crop-cancel-btn" style="background-color: #ef4444;" type="button">取消</button>
+            <button id="crop-confirm-btn" style="background-color: #10b981;" type="button">确定截取区域</button>
+        </div>
+    </div>
+
+    <canvas id="hidden-canvas"></canvas>
+
+    <script>
+        let cropper = null;
+        let rawImageSrc = null; 
+        let rawLogoSrc = null;   
+        let croppedCanvasResult = null; 
+        let logoDataUrl = null; 
+        let logoAspectRatio = 1.0; 
+        let cropTarget = 'main'; 
+        
+        let lastProcessedData = null;  
+        let paletteOverrides = {};     
+        let checkedColors = {};        
+        let isDrawing = false;         
+        let globalSortedColors = []; 
+
+        let undoStack = [];
+
+        const imageLoader = document.getElementById('image-loader');
+        const logoLoader = document.getElementById('logo-loader');
+        const logoPreviewImg = document.getElementById('logo-preview-img');
+        const cropPreviewImg = document.getElementById('crop-preview-img'); 
+        const pixelSizeInput = document.getElementById('pixel-size');
+        const gridWidthInput = document.getElementById('grid-width'); 
+        const colorLimitInput = document.getElementById('color-count-limit'); 
+        const colorToleranceInput = document.getElementById('color-tolerance');
+        const colorToleranceVal = document.getElementById('color-tolerance-val');
+        const editModeSelect = document.getElementById('edit-mode');
+        const brushColorPicker = document.getElementById('brush-color-picker');
+        const undoBtn = document.getElementById('undo-btn');
+        
+        const generateBtn = document.getElementById('generate-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const exportPdfBtn = document.getElementById('export-pdf-btn');
+        const saveProjectBtn = document.getElementById('save-project-btn');
+        const loadProjectBtn = document.getElementById('load-project-btn');
+        const loadProjectInput = document.getElementById('load-project-input');
+        const recropBtn = document.getElementById('recrop-btn');
+        const relogoBtn = document.getElementById('relogo-btn');
+        const hCanvas = document.getElementById('hidden-canvas');
+        const hCtx = hCanvas.getContext('2d');
+        const pCanvas = document.getElementById('preview-canvas');
+        const pCtx = pCanvas.getContext('2d');
+
+        const cropModal = document.getElementById('crop-modal');
+        const keepBackgroundSelect = document.getElementById('keep-background');
+        const bgToleranceInput = document.getElementById('bg-tolerance');
+        const bgToleranceVal = document.getElementById('bg-tolerance-val');
+        const gridColorPicker = document.getElementById('grid-color-picker');
+        const gridColorText = document.getElementById('grid-color-text');
+        const toggleAllColorsCb = document.getElementById('toggle-all-colors');
+
+        const themeMode = document.getElementById('theme-mode');
+        const savedTheme = localStorage.getItem('theme-mode') || 'light';
+        themeMode.value = savedTheme;
+        if(savedTheme === 'dark') {
+            document.body.classList.add('dark-mode');
+            setTimeout(() => {
+                document.querySelectorAll('#right-panel label, #right-panel span, #right-panel div').forEach(el => {
+                    if(el.id !== 'grid-color-text'){ el.style.color='#FFFFFF'; }
+                });
+            }, 100);
+        }
+        themeMode.addEventListener('change', e => {
+            localStorage.setItem('theme-mode', e.target.value);
+            document.body.classList.toggle('dark-mode', e.target.value === 'dark');
+            document.querySelectorAll('#right-panel label, #right-panel span, #right-panel div').forEach(el => {
+                if(el.id !== 'grid-color-text'){
+                    el.style.color = e.target.value === 'dark' ? '#FFFFFF' : '#000000';
+                }
+            });
+        });
+
+        // ==========================================
+        // 无限扩展自定义色板核心逻辑
+        // ==========================================
+        const default10Colors = [
+            '#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#00FFFF', 
+            '#0000FF', '#8B00FF', '#FFC0CB', '#FFFFFF', '#000000'
+        ];
+        const shortcutPaletteContainer = document.getElementById('shortcut-palette');
+        const togglePaletteEditBtn = document.getElementById('toggle-palette-edit');
+        const addPaletteColorBtn = document.getElementById('add-palette-color');
+        const paletteNewColorPicker = document.getElementById('palette-new-color-picker'); // 独立配置颜色
+        const paletteEditTip = document.getElementById('palette-edit-tip');
+        const paletteNormalTip = document.getElementById('palette-normal-tip');
+
+        let isPaletteEditMode = false;
+        let currentPaletteColors = JSON.parse(localStorage.getItem('custom-shortcut-palette-v5')) || [...default10Colors];
+
+        function renderShortcutPaletteUI() {
+            shortcutPaletteContainer.innerHTML = '';
+            currentPaletteColors.forEach((color, idx) => {
+                const swatch = document.createElement('div');
+                swatch.className = 'palette-swatch';
+                swatch.style.backgroundColor = color;
+                swatch.title = isPaletteEditMode ? `点击重设此格子颜色 (当前: ${color})` : `点击激活颜色: ${color}`;
+                
+                if (isPaletteEditMode) {
+                    swatch.style.outline = '2px dashed #ef4444';
+                    swatch.style.outlineOffset = '1px';
+
+                    // 浮现红色删除按钮
+                    const delBtn = document.createElement('span');
+                    delBtn.innerText = '×';
+                    delBtn.style = 'position:absolute; top:-6px; right:-6px; width:14px; height:14px; background:#ef4444; color:#fff; border-radius:50%; text-align:center; font-size:11px; line-height:12px; font-weight:bold; cursor:pointer; z-index:10; box-shadow: 0 1px 3px rgba(0,0,0,0.3); border: 1px solid #fff;';
+                    delBtn.addEventListener('click', (e) => {
+                        e.stopPropagation(); 
+                        currentPaletteColors.splice(idx, 1);
+                        localStorage.setItem('custom-shortcut-palette-v5', JSON.stringify(currentPaletteColors));
+                        renderShortcutPaletteUI();
+                    });
+                    swatch.appendChild(delBtn);
+                }
+
+                // 创建内嵌隐藏选色器
+                const hiddenPicker = document.createElement('input');
+                hiddenPicker.type = 'color';
+                hiddenPicker.value = color;
+                hiddenPicker.style.position = 'absolute';
+                hiddenPicker.style.opacity = '0';
+                hiddenPicker.style.inset = '0';
+                hiddenPicker.style.width = '100%';
+                hiddenPicker.style.height = '100%';
+                hiddenPicker.style.cursor = 'pointer';
+                hiddenPicker.style.pointerEvents = isPaletteEditMode ? 'auto' : 'none';
+
+                hiddenPicker.addEventListener('input', (e) => {
+                    const newColor = e.target.value.toUpperCase();
+                    swatch.style.backgroundColor = newColor;
+                    currentPaletteColors[idx] = newColor;
+                    localStorage.setItem('custom-shortcut-palette-v5', JSON.stringify(currentPaletteColors));
+                    
+                    brushColorPicker.value = newColor;
+                    editModeSelect.value = 'brush';
+                });
+                
+                swatch.addEventListener('click', () => {
+                    if (!isPaletteEditMode) {
+                        brushColorPicker.value = color;
+                        editModeSelect.value = 'brush';
+                    }
+                });
+
+                swatch.appendChild(hiddenPicker);
+                shortcutPaletteContainer.appendChild(swatch);
+            });
+        }
+
+        // 添加选中的独立新颜色至色板库
+        addPaletteColorBtn.addEventListener('click', () => {
+            const activeColor = paletteNewColorPicker.value.toUpperCase();
+            currentPaletteColors.push(activeColor);
+            localStorage.setItem('custom-shortcut-palette-v5', JSON.stringify(currentPaletteColors));
+            renderShortcutPaletteUI();
+        });
+
+        togglePaletteEditBtn.addEventListener('click', () => {
+            isPaletteEditMode = !isPaletteEditMode;
+            if (isPaletteEditMode) {
+                togglePaletteEditBtn.innerText = '✔️ 完成';
+                togglePaletteEditBtn.style.backgroundColor = '#10b981';
+                paletteEditTip.style.display = 'block';
+                paletteNormalTip.style.display = 'none';
+            } else {
+                togglePaletteEditBtn.innerText = '⚙️ 修改';
+                togglePaletteEditBtn.style.backgroundColor = '#64748b';
+                paletteEditTip.style.display = 'none';
+                paletteNormalTip.style.display = 'block';
+            }
+            renderShortcutPaletteUI();
+        });
+
+        // 首次加载初始化色板
+        renderShortcutPaletteUI();
+        // ==========================================
+
+        function rgbToHex(r, g, b) {
+            return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
+        }
+
+        function hexToRgb(hex) {
+            let num = parseInt(hex.slice(1), 16);
+            return [num >> 16, (num >> 8) & 255, num & 255];
+        }
+
+        function getContrastTextColor(hex) {
+            const [r, g, b] = hexToRgb(hex);
+            const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+            return brightness > 128 ? "#000000" : "#FFFFFF";
+        }
+
+        function saveUndoState() {
+            if (!lastProcessedData) return;
+            const state = {
+                activeMap: lastProcessedData.activeMap.map(row => [...row]),
+                gridColors: lastProcessedData.gridColors.map(row => [...row])
+            };
+            undoStack.push(state);
+            if (undoStack.length > 50) undoStack.shift(); 
+            undoBtn.disabled = false;
+        }
+
+        function executeUndo() {
+            if (undoStack.length === 0 || !lastProcessedData) return;
+            const prevState = undoStack.pop();
+            lastProcessedData.activeMap = prevState.activeMap;
+            lastProcessedData.gridColors = prevState.gridColors;
+            drawPreviewAndStats();
+            if (undoStack.length === 0) undoBtn.disabled = true;
+        }
+
+        function canvasToDataUrl(canvas) {
+            return canvas ? canvas.toDataURL('image/png') : null;
+        }
+
+        function loadCanvasFromDataUrl(dataUrl) {
+            return new Promise((resolve, reject) => {
+                if (!dataUrl) { resolve(null); return; }
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    canvas.getContext('2d').drawImage(img, 0, 0);
+                    resolve(canvas);
+                };
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
+        }
+
+        function getProjectSettings() {
+            return {
+                imageName: document.getElementById('image-name').value,
+                stlWidth: document.getElementById('stl-width').value,
+                stlHeight: document.getElementById('stl-height').value,
+                pixelSize: pixelSizeInput.value,
+                gridWidth: gridWidthInput.value, 
+                colorCountLimit: colorLimitInput.value,
+                colorTolerance: colorToleranceInput.value,
+                keepBackground: keepBackgroundSelect.value,
+                bgTolerance: bgToleranceInput.value,
+                gridColor: gridColorPicker.value,
+                brushColor: brushColorPicker.value,
+                editMode: editModeSelect.value,
+                themeMode: themeMode.value
+            };
+        }
+
+        function applyProjectSettings(settings) {
+            if (!settings) return;
+            document.getElementById('image-name').value = settings.imageName || document.getElementById('image-name').value;
+            document.getElementById('stl-width').value = settings.stlWidth || document.getElementById('stl-width').value;
+            document.getElementById('stl-height').value = settings.stlHeight || document.getElementById('stl-height').value;
+            pixelSizeInput.value = settings.pixelSize || pixelSizeInput.value;
+            gridWidthInput.value = settings.gridWidth || gridWidthInput.value; 
+            colorLimitInput.value = settings.colorCountLimit || colorLimitInput.value;
+            colorToleranceInput.value = settings.colorTolerance || colorToleranceInput.value;
+            colorToleranceVal.innerText = colorToleranceInput.value;
+            keepBackgroundSelect.value = settings.keepBackground || keepBackgroundSelect.value;
+            document.getElementById('tolerance-wrapper').style.display = keepBackgroundSelect.value === 'true' ? 'none' : 'flex';
+            bgToleranceInput.value = settings.bgTolerance || bgToleranceInput.value;
+            bgToleranceVal.innerText = bgToleranceInput.value;
+            gridColorPicker.value = settings.gridColor || gridColorPicker.value;
+            brushColorPicker.value = settings.brushColor || brushColorPicker.value;
+            editModeSelect.value = settings.editMode || editModeSelect.value;
+            themeMode.value = settings.themeMode || themeMode.value;
+            document.body.classList.toggle('dark-mode', themeMode.value === 'dark');
+            localStorage.setItem('theme-mode', themeMode.value);
+            updateGridColorText();
+        }
+
+        function saveProjectFile() {
+            const project = {
+                version: 1,
+                savedAt: new Date().toISOString(),
+                settings: getProjectSettings(),
+                rawImageSrc,
+                rawLogoSrc,
+                croppedImage: canvasToDataUrl(croppedCanvasResult),
+                logoDataUrl,
+                logoAspectRatio,
+                paletteOverrides,
+                checkedColors,
+                lastProcessedData,
+                currentPaletteColors 
+            };
+            const blob = new Blob([JSON.stringify(project)], { type: 'application/json' });
+            const link = document.createElement('a');
+            const safeName = (project.settings.imageName || '敲豆豆项目').replace(/[\\/:*?"<>|]/g, '_');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${safeName}_保存文件.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+        }
+
+        async function loadProjectFile(file) {
+            if (!file) return;
+            const text = await file.text();
+            const project = JSON.parse(text);
+
+            applyProjectSettings(project.settings);
+            rawImageSrc = project.rawImageSrc || null;
+            rawLogoSrc = project.rawLogoSrc || null;
+            logoDataUrl = project.logoDataUrl || null;
+            logoAspectRatio = project.logoAspectRatio || 1.0;
+            paletteOverrides = project.paletteOverrides || {};
+            checkedColors = project.checkedColors || {};
+            lastProcessedData = project.lastProcessedData || null;
+            croppedCanvasResult = await loadCanvasFromDataUrl(project.croppedImage);
+
+            if (project.currentPaletteColors) {
+                currentPaletteColors = project.currentPaletteColors;
+                localStorage.setItem('custom-shortcut-palette-v5', JSON.stringify(currentPaletteColors));
+                renderShortcutPaletteUI();
+            }
+
+            if (croppedCanvasResult) {
+                cropPreviewImg.src = project.croppedImage;
+                generateBtn.disabled = false;
+                recropBtn.disabled = !rawImageSrc;
+                document.getElementById('placeholder-text').style.display = 'none';
+                pCanvas.style.display = 'block';
+            }
+
+            if (lastProcessedData) {
+                document.getElementById('placeholder-text').style.display = 'none';
+                pCanvas.style.display = 'block';
+            }
+
+            if (logoDataUrl) {
+                logoPreviewImg.src = logoDataUrl;
+                logoPreviewImg.style.display = 'block';
+                relogoBtn.style.display = 'inline-block';
+            } else {
+                logoPreviewImg.style.display = 'none';
+                relogoBtn.style.display = 'none';
+            }
+
+            undoStack = [];
+            undoBtn.disabled = true;
+            if (lastProcessedData) drawPreviewAndStats();
+            else if (croppedCanvasResult) render2DPreview();
+            loadProjectInput.value = '';
+        }
+
+        undoBtn.addEventListener('click', executeUndo);
+        saveProjectBtn.addEventListener('click', saveProjectFile);
+        loadProjectBtn.addEventListener('click', () => loadProjectInput.click());
+        loadProjectInput.addEventListener('change', (e) => {
+            loadProjectFile(e.target.files[0]).catch(err => {
+                console.error(err);
+                alert('读取保存文件失败，请确认文件格式正确。');
+            });
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'number')) return;
+            
+            const key = e.key.toLowerCase();
+            if (key === 'q') {
+                editModeSelect.value = 'brush';
+            } else if (key === 'w') {
+                editModeSelect.value = 'eraser';
+            } else if (key === 'r') {
+                editModeSelect.value = 'picker';
+            } else if (e.ctrlKey && key === 'z') {
+                e.preventDefault();
+                executeUndo();
+            }
+        });
+
+        logoLoader.addEventListener('change', (e) => {
+            if (!e.target.files.length) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                rawLogoSrc = event.target.result;
+                cropTarget = 'logo';
+                openCropModal(rawLogoSrc);
+            }
+            reader.readAsDataURL(e.target.files[0]);
+        });
+
+        relogoBtn.addEventListener('click', () => {
+            if (rawLogoSrc) { cropTarget = 'logo'; openCropModal(rawLogoSrc); }
+        });
+
+        pixelSizeInput.addEventListener('input', () => { if (croppedCanvasResult) render2DPreview(); });
+        gridWidthInput.addEventListener('input', () => { if (croppedCanvasResult) render2DPreview(); }); 
+        colorLimitInput.addEventListener('input', () => { if (croppedCanvasResult) render2DPreview(); });
+        
+        colorToleranceInput.addEventListener('input', (e) => {
+            colorToleranceVal.innerText = e.target.value;
+            if (croppedCanvasResult) render2DPreview(); 
+        });
+
+        keepBackgroundSelect.addEventListener('change', (e) => {
+            document.getElementById('tolerance-wrapper').style.display = e.target.value === 'true' ? 'none' : 'flex';
+            if (croppedCanvasResult) render2DPreview();
+        });
+
+        bgToleranceInput.addEventListener('input', (e) => {
+            bgToleranceVal.innerText = e.target.value;
+            if (croppedCanvasResult) render2DPreview();
+        });
+
+        function updateGridColorText() {
+            const color = gridColorPicker.value.toUpperCase();
+            gridColorText.innerText = color;
+            gridColorText.style.backgroundColor = color;
+            gridColorText.style.color = getContrastTextColor(color);
+        }
+
+        updateGridColorText();
+
+        gridColorPicker.addEventListener('input', (e) => {
+            updateGridColorText();
+            if (lastProcessedData) drawPreviewAndStats();
+        });
+
+        toggleAllColorsCb.addEventListener('change', (e) => {
+            const isChecked = e.target.checked;
+            globalSortedColors.forEach(([origHex]) => {
+                checkedColors[origHex] = isChecked;
+            });
+            drawPreviewAndStats();
+        });
+
+        imageLoader.addEventListener('change', (e) => {
+            if (!e.target.files.length) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                rawImageSrc = event.target.result;
+                cropTarget = 'main';
+                openCropModal(rawImageSrc);
+            }
+            reader.readAsDataURL(e.target.files[0]);
+        });
+
+        recropBtn.addEventListener('click', () => {
+            if (rawImageSrc) { cropTarget = 'main'; openCropModal(rawImageSrc); }
+        });
+
+        function openCropModal(src) {
+            cropModal.style.display = 'flex';
+            if (cropper) { cropper.destroy(); cropper = null; }
+            const wrapper = document.getElementById('crop-wrapper-node');
+            wrapper.innerHTML = ''; 
+            const newImg = document.createElement('img');
+            wrapper.appendChild(newImg);
+            newImg.onload = function() {
+                cropper = new Cropper(newImg, { viewMode: 1, movable: true, zoomable: true, rotatable: false, scalable: false });
+            };
+            newImg.src = src;
+        }
+
+        document.getElementById('crop-cancel-btn').onclick = function() {
+            cropModal.style.display = 'none';
+            if (cropTarget === 'main') imageLoader.value = '';
+            else logoLoader.value = '';
+        };
+
+        document.getElementById('crop-confirm-btn').onclick = function() {
+            try {
+                if (!cropper) return;
+                const canvas = cropper.getCroppedCanvas({ imageSmoothingEnabled: true, imageSmoothingQuality: 'high' });
+                if (!canvas) return;
+                
+                if (cropTarget === 'main') {
+                    croppedCanvasResult = canvas;
+                    cropPreviewImg.src = croppedCanvasResult.toDataURL();
+                    generateBtn.disabled = false;
+                    recropBtn.disabled = false;
+                    checkedColors = {};
+                } else if (cropTarget === 'logo') {
+                    logoDataUrl = canvas.toDataURL('image/png');
+                    logoAspectRatio = canvas.width / canvas.height; 
+                    logoPreviewImg.src = logoDataUrl;
+                    logoPreviewImg.style.display = 'block';
+                    relogoBtn.style.display = 'inline-block';
+                    if (croppedCanvasResult) drawPreviewAndStats();
+                }
+                cropModal.style.display = 'none'; 
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        generateBtn.addEventListener('click', render2DPreview);
+        exportBtn.addEventListener('click', fastExportGridSTL);
+        exportPdfBtn.addEventListener('click', exportToA4PDF); 
+
+        pCanvas.addEventListener('mousedown', (e) => { 
+            saveUndoState(); 
+            isDrawing = true; 
+            handleCanvasPaint(e); 
+        });
+        
+        pCanvas.addEventListener('mousemove', (e) => { if (isDrawing) handleCanvasPaint(e); });
+        window.addEventListener('mouseup', () => { 
+            if (isDrawing) { 
+                isDrawing = false; 
+                drawPreviewAndStats(); 
+            } 
+        });
+
+        function handleCanvasPaint(e) {
+            if (!lastProcessedData) return;
+            const { cols, rows, pSize, activeMap, gridColors } = lastProcessedData;
+            const gridW = parseFloat(gridWidthInput.value) || 1.0; 
+            const S = pSize + gridW;
+
+            const rect = pCanvas.getBoundingClientRect();
+            const cssX = e.clientX - rect.left;
+            const cssY = e.clientY - rect.top;
+            const internalX = (cssX / rect.width) * pCanvas.width;
+            const internalY = (cssY / rect.height) * pCanvas.height;
+            const scale = 8;
+
+            let c = Math.floor((internalX / scale) / S);
+            let r = Math.floor((internalY / scale) / S);
+            
+            if (c >= cols) c = cols - 1; if (c < 0) c = 0;
+            if (r >= rows) r = rows - 1; if (r < 0) r = 0;
+
+            if (c >= 0 && c < cols && r >= 0 && r < rows) {
+                const mode = editModeSelect.value;
+                const activeColor = brushColorPicker.value.toUpperCase();
+                if (mode === 'brush') {
+                    activeMap[r][c] = true; 
+                    gridColors[r][c] = activeColor; 
+                    if (checkedColors[activeColor] === undefined) {
+                        checkedColors[activeColor] = true; 
+                    }
+                    fastDrawSinglePixel(c, r, activeColor);
+                } else if (mode === 'eraser') {
+                    activeMap[r][c] = false; 
+                    fastEraseSinglePixel(c, r);
+                } else if (mode === 'picker' && activeMap[r][c]) {
+                    brushColorPicker.value = paletteOverrides[gridColors[r][c]] || gridColors[r][c];
+                    editModeSelect.value = 'brush'; 
+                }
+            }
+        }
+
+        function drawSingleCellVisual(c, r, effectiveColors) {
+            const { cols, rows, pSize, activeMap } = lastProcessedData;
+            if (c < 0 || c >= cols || r < 0 || r >= rows) return;
+            
+            const scale = 8;
+            const gridW = parseFloat(gridWidthInput.value) || 1.0; 
+            const S = pSize + gridW;
+
+            pCtx.clearRect(c * S * scale, r * S * scale, (S + gridW) * scale, (S + gridW) * scale);
+
+            if (activeMap[r][c]) {
+                pCtx.fillStyle = gridColorPicker.value;
+                
+                if (r === 0 || !activeMap[r - 1][c]) {
+                    pCtx.fillRect(c * S * scale, r * S * scale, (pSize + 2 * gridW) * scale, gridW * scale);
+                }
+                pCtx.fillRect(c * S * scale, (r * S + gridW + pSize) * scale, (pSize + 2 * gridW) * scale, gridW * scale);
+                
+                if (c === 0 || !activeMap[r][c - 1]) {
+                    pCtx.fillRect(c * S * scale, r * S * scale, gridW * scale, (pSize + 2 * gridW) * scale);
+                }
+                pCtx.fillRect((c * S + gridW + pSize) * scale, r * S * scale, gridW * scale, (pSize + 2 * gridW) * scale);
+
+                pCtx.fillStyle = effectiveColors[r][c];
+                pCtx.fillRect((c * S + gridW) * scale, (r * S + gridW) * scale, pSize * scale, pSize * scale);
+            }
+        }
+
+        function fastDrawSinglePixel(c, r, color) {
+            const { effectiveColors } = computeEffectiveGrid();
+            drawSingleCellVisual(c, r, effectiveColors);
+        }
+
+        function fastEraseSinglePixel(c, r) {
+            const { effectiveColors } = computeEffectiveGrid();
+            drawSingleCellVisual(c, r, effectiveColors);
+        }
+
+        function render2DPreview() {
+            if (!croppedCanvasResult) return;
+            document.getElementById('placeholder-text').style.display = 'none';
+            pCanvas.style.display = 'block';
+
+            const targetWidth = parseFloat(document.getElementById('stl-width').value);
+            const targetHeight = parseFloat(document.getElementById('stl-height').value);
+            const pSize = parseFloat(document.getElementById('pixel-size').value);
+            const gridW = parseFloat(gridWidthInput.value) || 1.0; 
+            const tolerance = parseInt(bgToleranceInput.value);
+            const keepBackground = keepBackgroundSelect.value === 'true';
+
+            let colorLimit = parseInt(colorLimitInput.value) || 0;
+            let colorTolerance = parseInt(colorToleranceInput.value) || 0;
+
+            const S = pSize + gridW;
+
+            let cols = Math.round(targetWidth / S) || 1;
+            let rows = Math.round(targetHeight / S) || 1;
+
+            hCanvas.width = cols; hCanvas.height = rows;
+            hCtx.drawImage(croppedCanvasResult, 0, 0, cols, rows);
+            let imgData = hCtx.getImageData(0, 0, cols, rows).data;
+
+            const corners = [[0,0], [cols-1, 0], [0, rows-1], [cols-1, rows-1]];
+            let refR = 0, refG = 0, refB = 0;
+            corners.forEach(([cx, cy]) => {
+                let idx = (cy * cols + cx) * 4;
+                refR += imgData[idx]; refG += imgData[idx+1]; refB += imgData[idx+2];
+            });
+            refR /= 4; refG /= 4; refB /= 4;
+
+            const isExternalBackground = Array.from({ length: rows }, () => new Array(cols).fill(false));
+            if (!keepBackground) {
+                const queue = [];
+                function testAndPush(c, r) {
+                    if (c < 0 || c >= cols || r < 0 || r >= rows || isExternalBackground[r][c]) return;
+                    const idx = (r * cols + c) * 4;
+                    const dist = Math.sqrt(Math.pow(imgData[idx]-refR,2)+Math.pow(imgData[idx+1]-refG,2)+Math.pow(imgData[idx+2]-refB,2));
+                    if (dist < tolerance) { isExternalBackground[r][c] = true; queue.push([c, r]); }
+                }
+                for (let c = 0; c < cols; c++) { testAndPush(c, 0); testAndPush(c, rows - 1); }
+                for (let r = 1; r < rows - 1; r++) { testAndPush(0, r); testAndPush(cols - 1, r); }
+                const dirs = [[1,0], [-1,0], [0,1], [0,-1]];
+                while (queue.length > 0) {
+                    const [cx, cy] = queue.shift();
+                    for (let i = 0; i < dirs.length; i++) testAndPush(cx + dirs[i][0], cy + dirs[i][1]);
+                }
+            }
+
+            let rawCounts = {};
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!isExternalBackground[r][c]) {
+                        let idx = (r * cols + c) * 4;
+                        let hex = rgbToHex(imgData[idx], imgData[idx+1], imgData[idx+2]);
+                        rawCounts[hex] = (rawCounts[hex] || 0) + 1;
+                    }
+                }
+            }
+
+            let sortedRawColors = Object.keys(rawCounts).sort((a, b) => rawCounts[b] - rawCounts[a]);
+            let clusterCenters = []; let colorClusterMap = {};
+
+            sortedRawColors.forEach(rawHex => {
+                let [r, g, b] = hexToRgb(rawHex);
+                let minDist = Infinity; let bestCenter = null;
+                for (let center of clusterCenters) {
+                    let d = Math.sqrt(Math.pow(r-center[0],2)+Math.pow(g-center[1],2)+Math.pow(b-center[2],2));
+                    if (d <= colorTolerance && d < minDist) { minDist = d; bestCenter = center; }
+                }
+                if (bestCenter) colorClusterMap[rawHex] = bestCenter[3];
+                else { clusterCenters.push([r, g, b, rawHex]); colorClusterMap[rawHex] = rawHex; }
+            });
+
+            let clusteredCounts = {};
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!isExternalBackground[r][c]) {
+                        let idx = (r * cols + c) * 4;
+                        let cHex = colorClusterMap[rgbToHex(imgData[idx], imgData[idx+1], imgData[idx+2])];
+                        clusteredCounts[cHex] = (clusteredCounts[cHex] || 0) + 1;
+                    }
+                }
+            }
+
+            let finalAllowedColors = Object.keys(clusteredCounts).sort((a, b) => clusteredCounts[b] - clusteredCounts[a]);
+            let topK = (colorLimit > 0 && finalAllowedColors.length > colorLimit) ? finalAllowedColors.slice(0, colorLimit) : null;
+
+            const activeMap = []; const gridColors = [];
+            for (let r = 0; r < rows; r++) {
+                activeMap[r] = []; gridColors[r] = [];
+                for (let c = 0; c < cols; c++) {
+                    activeMap[r][c] = !isExternalBackground[r][c];
+                    if (activeMap[r][c]) {
+                        let idx = (r * cols + c) * 4;
+                        let finalHex = colorClusterMap[rgbToHex(imgData[idx], imgData[idx+1], imgData[idx+2])];
+                        if (topK && !topK.includes(finalHex)) {
+                            let minDist = Infinity; let closestHex = topK[0] || "#FFFFFF";
+                            let [fR, fG, fB] = hexToRgb(finalHex);
+                            topK.forEach(tHex => {
+                                let [tR, tG, tB] = hexToRgb(tHex);
+                                let d = Math.sqrt(Math.pow(fR-tR,2)+Math.pow(fG-tG,2)+Math.pow(fB-tB,2));
+                                if (d < minDist) { minDist = d; closestHex = tHex; }
+                            });
+                            finalHex = closestHex;
+                        }
+                        gridColors[r][c] = finalHex;
+                    } else gridColors[r][c] = '#000000';
+                }
+            }
+            lastProcessedData = { cols, rows, pSize, activeMap, gridColors };
+            
+            undoStack = [];
+            undoBtn.disabled = true;
+
+            drawPreviewAndStats();
+        }
+
+        function computeEffectiveGrid() {
+            if (!lastProcessedData) return null;
+            const { cols, rows, activeMap, gridColors } = lastProcessedData;
+
+            let activeBaseColors = new Set();
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (activeMap[r][c]) activeBaseColors.add(gridColors[r][c]);
+                }
+            }
+
+            activeBaseColors.forEach(hex => {
+                if (checkedColors[hex] === undefined) checkedColors[hex] = true;
+            });
+
+            let enabledBaseColors = [];
+            activeBaseColors.forEach(hex => {
+                if (checkedColors[hex] !== false) enabledBaseColors.push(hex);
+            });
+
+            let effectiveColors = Array.from({ length: rows }, () => new Array(cols));
+            let effectiveCounts = {};
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!activeMap[r][c]) {
+                        effectiveColors[r][c] = '#000000';
+                        continue;
+                    }
+
+                    let rawHex = gridColors[r][c];
+                    let currentTargetHex = rawHex;
+
+                    if (checkedColors[rawHex] === false && enabledBaseColors.length > 0) {
+                        let minDist = Infinity;
+                        let closestHex = enabledBaseColors[0];
+                        let [r1, g1, b1] = hexToRgb(paletteOverrides[rawHex] || rawHex);
+
+                        enabledBaseColors.forEach(ebHex => {
+                            let [r2, g2, b2] = hexToRgb(paletteOverrides[ebHex] || ebHex);
+                            let d = Math.sqrt(Math.pow(r1 - r2, 2) + Math.pow(g1 - g2, 2) + Math.pow(b1 - b2, 2));
+                            if (d < minDist) {
+                                minDist = d;
+                                closestHex = ebHex;
+                            }
+                        });
+                        currentTargetHex = closestHex;
+                    }
+
+                    let finalDisplayHex = paletteOverrides[currentTargetHex] || currentTargetHex;
+                    effectiveColors[r][c] = finalDisplayHex;
+                    effectiveCounts[finalDisplayHex] = (effectiveCounts[finalDisplayHex] || 0) + 1;
+                }
+            }
+
+            return { effectiveColors, effectiveCounts, activeBaseColors };
+        }
+
+        function drawPreviewAndStats() {
+            if (!lastProcessedData) return;
+            const { cols, rows, pSize, activeMap } = lastProcessedData;
+            const { effectiveColors, effectiveCounts } = computeEffectiveGrid();
+
+            const scale = 8;
+            const gridW = parseFloat(gridWidthInput.value) || 1.0; 
+            const S = pSize + gridW;
+            const userGridColor = gridColorPicker.value;
+            
+            pCanvas.width = (cols * S + gridW) * scale; 
+            pCanvas.height = (rows * S + gridW) * scale;
+            pCanvas.style.aspectRatio = `${pCanvas.width} / ${pCanvas.height}`;
+
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (!activeMap[r][c]) continue; 
+
+                    pCtx.fillStyle = userGridColor;
+                    
+                    if (r === 0 || !activeMap[r - 1][c]) {
+                        pCtx.fillRect(c * S * scale, r * S * scale, (pSize + 2 * gridW) * scale, gridW * scale);
+                    }
+                    pCtx.fillRect(c * S * scale, (r * S + gridW + pSize) * scale, (pSize + 2 * gridW) * scale, gridW * scale);
+
+                    if (c === 0 || !activeMap[r][c - 1]) {
+                        pCtx.fillRect(c * S * scale, r * S * scale, gridW * scale, (pSize + 2 * gridW) * scale);
+                    }
+                    pCtx.fillRect((c * S + gridW + pSize) * scale, r * S * scale, gridW * scale, (pSize + 2 * gridW) * scale);
+
+                    pCtx.fillStyle = effectiveColors[r][c];
+                    pCtx.fillRect((c * S + gridW) * scale, (r * S + gridW) * scale, pSize * scale, pSize * scale);
+                }
+            }
+
+            let baseCounts = {};
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (activeMap[r][c]) {
+                        let bHex = lastProcessedData.gridColors[r][c];
+                        baseCounts[bHex] = (baseCounts[bHex] || 0) + 1;
+                    }
+                }
+            }
+            globalSortedColors = Object.entries(baseCounts).sort((a, b) => b[1] - a[1]);
+            
+            let totalActive = 0;
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) if(activeMap[r][c]) totalActive++;
+            }
+            
+            const outerWidth = cols * S + gridW;
+            const outerHeight = rows * S + gridW;
+
+            document.getElementById('pixel-info').innerHTML = `
+                网格解析度: ${cols}列 × ${rows}行 | 有效格子总数: <strong>${totalActive}</strong> 个<br>
+                外廓总尺寸: <strong style="color:#0284c7;">${outerWidth.toFixed(1)} × ${outerHeight.toFixed(1)} mm</strong> (含外部壁厚)<br>
+                单格开孔内径: <strong>${pSize.toFixed(1)} × ${pSize.toFixed(1)} mm</strong> | 当前格栅壁厚: <strong>${gridW.toFixed(1)} mm</strong>
+            `;
+
+            const allChecked = globalSortedColors.every(([origHex]) => checkedColors[origHex] !== false);
+            const noneChecked = globalSortedColors.every(([origHex]) => checkedColors[origHex] === false);
+            
+            toggleAllColorsCb.checked = allChecked;
+            toggleAllColorsCb.indeterminate = (!allChecked && !noneChecked);
+
+            const colorListDiv = document.getElementById('color-list'); 
+            colorListDiv.innerHTML = '';
+            
+            globalSortedColors.forEach(([origHex, baseCount]) => {
+                const currentDisplayHex = paletteOverrides[origHex] || origHex;
+                const isChecked = checkedColors[origHex] !== false;
+                const liveCount = effectiveCounts[currentDisplayHex] || 0;
+
+                const item = document.createElement('div'); 
+                item.className = 'color-rank';
+                if (!isChecked) item.style.opacity = '0.35';
+
+                item.innerHTML = `
+                    <input type="checkbox" class="color-checkbox" ${isChecked ? 'checked' : ''}>
+                    <div class="left-color-shell" style="background-color: ${userGridColor}; padding: 2px; border: 1px solid #cbd5e1;">
+                        <div class="color-swatch" style="background-color: ${currentDisplayHex};"></div>
+                    </div>
+                    <span class="color-value-control">
+                        <span class="color-hex-label" style="background-color:${currentDisplayHex}; color:${getContrastTextColor(currentDisplayHex)};">${currentDisplayHex}</span>
+                        <input type="color" value="${currentDisplayHex}">
+                    </span>
+                    ${currentDisplayHex !== origHex ? `<span style="color:#94a3b8; font-size:10px; margin-left:4px;">(原:${origHex})</span>` : ''}
+                    <span class="color-count">${liveCount} 个</span>
+                `;
+
+                const cb = item.querySelector('.color-checkbox');
+                cb.addEventListener('change', (e) => {
+                    checkedColors[origHex] = e.target.checked;
+                    drawPreviewAndStats(); 
+                });
+
+                const picker = item.querySelector('.color-value-control input[type="color"]');
+                picker.addEventListener('input', (e) => { 
+                    paletteOverrides[origHex] = e.target.value.toUpperCase(); 
+                    drawPreviewAndStats();
+                });
+
+                const shell = item.querySelector('.left-color-shell');
+                const quickSelectColor = (e) => {
+                    if(e.target === picker) return; 
+                    brushColorPicker.value = currentDisplayHex;
+                    editModeSelect.value = 'brush';
+                };
+                
+                shell.style.cursor = 'pointer';
+                shell.addEventListener('click', quickSelectColor);
+
+                colorListDiv.appendChild(item);
+            });
+
+            exportBtn.disabled = totalActive === 0; exportPdfBtn.disabled = totalActive === 0; 
+        }
+
+        async function exportToA4PDF() {
+            if (!lastProcessedData) return;
+            const { cols, rows, pSize } = lastProcessedData;
+            const gridW = parseFloat(gridWidthInput.value) || 1.0; 
+            const S = pSize + gridW;
+
+            const pdfCanvas = document.createElement('canvas');
+            pdfCanvas.width = 1240;
+            pdfCanvas.height = 1754;
+            const ctx = pdfCanvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(80, 70, 1080, 8);
+
+            const projName = document.getElementById('image-name').value.trim() || "物料规格统计单";
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif';
+            ctx.fillText(projName, 80, 135);
+
+            if (logoDataUrl) {
+                await new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxW = 240; const maxH = 80;
+                        let w = maxW; let h = w / logoAspectRatio;
+                        if (h > maxH) { h = maxH; w = h * logoAspectRatio; }
+                        ctx.drawImage(img, 1160 - w, 85, w, h);
+                        resolve();
+                    };
+                    img.src = logoDataUrl;
+                });
+            }
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(80, 190); ctx.lineTo(1160, 190); ctx.stroke();
+
+            let totalCells = 0;
+            for(let r=0; r<rows; r++) {
+                for(let c=0; c<cols; c++) if(lastProcessedData.activeMap[r][c]) totalCells++;
+            }
+            const outerWidth = cols * S + gridW;
+            const outerHeight = rows * S + gridW;
+
+            ctx.fillStyle = '#1e293b';
+            ctx.font = '24px -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif';
+            ctx.fillText(`网格分辨率：${cols} 列 × ${rows} 行`, 80, 240);
+            ctx.fillText(`外廓总尺寸：${outerWidth.toFixed(1)} mm × ${outerHeight.toFixed(1)} mm`, 80, 280);
+            ctx.fillText(`单格内径尺寸：${pSize.toFixed(1)} mm (格栅壁厚 ${gridW.toFixed(1)}mm)`, 630, 240); 
+            ctx.fillText(`有效工作格子：${totalCells} 个`, 630, 280);
+
+            ctx.beginPath(); ctx.moveTo(80, 320); ctx.lineTo(1160, 320); ctx.stroke();
+
+            await new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 1080; const maxH = 850;
+                    let w = maxW; let h = (img.height / img.width) * w;
+                    if (h > maxH) { h = maxH; w = (img.width / img.height) * h; }
+                    const x = 80 + (maxW - w) / 2;
+                    const y = 350 + (maxH - h) / 2;
+                    
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
+                    
+                    ctx.drawImage(img, x, y, w, h);
+                    resolve();
+                };
+                img.src = pCanvas.toDataURL('image/png');
+            });
+
+            ctx.fillStyle = '#0284c7';
+            ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif';
+            ctx.fillText("物料分配清单 (实际启用色彩统计)", 80, 1260);
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(80, 1285); ctx.lineTo(1160, 1285); ctx.stroke();
+
+            const { effectiveCounts } = computeEffectiveGrid();
+            let pdfSortedColors = Object.entries(effectiveCounts).sort((a, b) => b[1] - a[1]);
+
+            let startX = 80; let startY = 1320;
+            const colW = 270; const rowH = 50; const colsCount = 4;
+
+            pdfSortedColors.forEach(([finalHex, count], index) => {
+                if (count <= 0) return;
+                let cIdx = index % colsCount;
+                let rIdx = Math.floor(index / colsCount);
+                let x = startX + cIdx * colW;
+                let y = startY + rIdx * rowH;
+
+                if (y < 1680) {
+                    ctx.fillStyle = gridColorPicker.value;
+                    ctx.fillRect(x, y, 32, 32);
+                    ctx.fillStyle = finalHex;
+                    ctx.fillRect(x + 2, y + 2, 28, 28);
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 20px monospace';
+                    ctx.fillText(finalHex, x + 42, y + 23);
+                    ctx.fillStyle = '#475569';
+                    ctx.font = '20px -apple-system, "Microsoft YaHei", sans-serif';
+                    ctx.fillText(`: ${count}个`, x + 135, y + 23);
+                }
+            });
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '18px -apple-system, "Microsoft YaHei", sans-serif';
+            ctx.fillText('生产导出时间：' + new Date().toLocaleString(), 80, 1715);
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pageData = pdfCanvas.toDataURL('image/png');
+            doc.addImage(pageData, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+            doc.save(`${projName}_物料图纸_${cols}x${rows}.pdf`);
+        }
+
+        function fastExportGridSTL() {
+            if (!lastProcessedData) return;
+            const { cols, rows, pSize, activeMap } = lastProcessedData;
+
+            const gridW = parseFloat(gridWidthInput.value) || 1.0; 
+            const baseThick = pSize; 
+            const S = pSize + gridW; 
+            let stlText = "solid watertight_character_mesh\n";
+
+            function writeBox(xA, yA, zA, xB, yB, zB) {
+                const xMin = Math.min(xA, xB); const xMax = Math.max(xA, xB);
+                const yMin = Math.min(yA, yB); const yMax = Math.max(yA, yB);
+                const zMin = Math.min(zA, zB); const zMax = Math.max(zA, zB);
+
+                const p = [
+                    [xMin, yMin, zMin], [xMax, yMin, zMin], [xMax, yMax, zMin], [xMin, yMax, zMin], 
+                    [xMin, yMin, zMax], [xMax, yMin, zMax], [xMax, yMax, zMax], [xMin, yMax, zMax]
+                ];
+
+                const facets = [
+                    { n: [0, 0, -1], f: [[0, 3, 2], [0, 2, 1]] }, 
+                    { n: [0, 0, 1],  f: [[4, 5, 6], [4, 6, 7]] }, 
+                    { n: [0, -1, 0], f: [[0, 1, 5], [0, 5, 4]] }, 
+                    { n: [1, 0, 0],  f: [[1, 2, 6], [1, 6, 5]] }, 
+                    { n: [0, 1, 0],  f: [[2, 3, 7], [2, 7, 6]] }, 
+                    { n: [-1, 0, 0], f: [[3, 0, 4], [3, 4, 7]] }
+                ];
+
+                for (let face of facets) {
+                    const nx = face.n[0], ny = face.n[1], nz = face.n[2];
+                    for (let tri of face.f) {
+                        stlText += `  facet normal ${nx} ${ny} ${nz}\n    outer loop\n`;
+                        stlText += `      vertex ${p[tri[0]][0].toFixed(3)} ${p[tri[0]][1].toFixed(3)} ${p[tri[0]][2].toFixed(3)}\n`;
+                        stlText += `      vertex ${p[tri[1]][0].toFixed(3)} ${p[tri[1]][1].toFixed(3)} ${p[tri[1]][2].toFixed(3)}\n`;
+                        stlText += `      vertex ${p[tri[2]][0].toFixed(3)} ${p[tri[2]][1].toFixed(3)} ${p[tri[2]][2].toFixed(3)}\n`;
+                        stlText += `    endloop\n  endfacet\n`;
+                    }
+                }
+            }
+
+            for (let c = 0; c <= cols; c++) {
+                for (let r = 0; r < rows; r++) {
+                    let exist = false;
+                    if (c === 0) {
+                        if (activeMap[r][0]) exist = true;
+                    } else if (c === cols) {
+                        if (activeMap[r][cols - 1]) exist = true;
+                    } else {
+                        if (activeMap[r][c - 1] || activeMap[r][c]) exist = true;
+                    }
+
+                    if (exist) {
+                        const xMin = c * S;
+                        const xMax = c * S + gridW;
+                        const yTop = -r * S;
+                        const yBottom = -(r * S + S + gridW); 
+                        writeBox(xMin, yTop, 0, xMax, yBottom, baseThick);
+                    }
+                }
+            }
+
+            for (let r = 0; r <= rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let exist = false;
+                    if (r === 0) {
+                        if (activeMap[0][c]) exist = true;
+                    } else if (r === rows) {
+                        if (activeMap[rows - 1][c]) exist = true;
+                    } else {
+                        if (activeMap[r - 1][c] || activeMap[r][c]) exist = true;
+                    }
+
+                    if (exist) {
+                        const yTop = -r * S;
+                        const yBottom = -(r * S + gridW);
+                        const xLeft = c * S;
+                        const xRight = (c * S + S + gridW); 
+                        writeBox(xLeft, yTop, 0, xRight, yBottom, baseThick);
+                    }
+                }
+            }
+            
+            stlText += "endsolid watertight_character_mesh\n";
+
+            const projName = document.getElementById('image-name').value.trim() || "精准格栅模型";
+            const blob = new Blob([stlText], { type: 'text/plain' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${projName}_${cols}x${rows}_内径精准版.stl`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

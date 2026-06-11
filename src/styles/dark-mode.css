@@ -1,0 +1,84 @@
+/* ========================================
+   有乐敲豆豆生成器 - 暗色模式
+   ======================================== */
+
+body.dark-mode {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+body.dark-mode #panel {
+  background: #1e293b;
+  border-right: 1px solid #334155;
+}
+
+body.dark-mode #right-panel {
+  background: #1e293b;
+  border-left: 1px solid #334155;
+}
+
+body.dark-mode #viewer {
+  background: #0b1220;
+}
+
+body.dark-mode label {
+  color: #e2e8f0;
+}
+
+body.dark-mode h2,
+body.dark-mode h3 {
+  color: #38bdf8;
+  border-color: #38bdf8;
+}
+
+body.dark-mode input[type="text"],
+body.dark-mode input[type="number"],
+body.dark-mode select {
+  background: #334155;
+  color: #ffffff;
+  border-color: #64748b;
+}
+
+body.dark-mode button:disabled {
+  background-color: #334155;
+  color: #64748b;
+  border-color: #475569;
+}
+
+body.dark-mode .toggle-all-bar {
+  background: #334155;
+  border-color: #475569;
+}
+
+body.dark-mode .toggle-all-bar label {
+  color: #38bdf8;
+}
+
+body.dark-mode .color-rank {
+  color: #f8fafc;
+}
+
+body.dark-mode .color-rank:hover {
+  background-color: #334155;
+}
+
+body.dark-mode .color-count {
+  color: #f8fafc;
+}
+
+body.dark-mode .editor-tool-row {
+  background-color: #334155;
+  border-color: #475569;
+}
+
+body.dark-mode .shortcut-tip {
+  color: #cbd5e1;
+}
+
+body.dark-mode #pixel-info {
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .palette-swatch {
+  border-color: #475569;
+}

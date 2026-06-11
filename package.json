@@ -1,0 +1,18 @@
+{
+  "name": "youle-qiaodoudou",
+  "version": "2.0.0",
+  "description": "有乐敲豆豆生成器 - 专业定制版",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "cropperjs": "^1.6.2",
+    "jspdf": "^2.5.2"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

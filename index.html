@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self';">
+  <title>有乐敲豆豆生成器-专业定制版</title>
+</head>
+<body>
+  <div id="panel">
+    <h2>有乐敲豆豆生成器-专业定制版</h2>
+    <div class="control-group">
+      <label>界面主题</label>
+      <select id="theme-mode">
+        <option value="light">☀️ 亮色模式</option>
+        <option value="dark">🌙 暗色模式</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label style="color: #0284c7; font-weight: bold;">图片/项目名称 (自动应用于PDF与文件名)</label>
+      <input type="text" id="image-name" value="智能创意像素网格" placeholder="请输入作品或项目名称...">
+    </div>
+    
+    <div class="control-group">
+      <label style="color: #d97706;">★ 添加机构/工作室 LOGO (等比例导出)</label>
+      <input type="file" id="logo-loader" accept="image/*">
+      <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px;">
+        <img id="logo-preview-img" src="" alt="Logo预览">
+        <button id="relogo-btn" style="background-color: #64748b; padding: 4px; font-size:11px; margin:0; display:none;" type="button">重新裁剪Logo</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>1. 上传创作图片 (JPG/PNG)</label>
+      <input type="file" id="image-loader" accept="image/*">
+    </div>
+
+    <div class="control-group">
+      <label>主图截取选区预览：</label>
+      <img id="crop-preview-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="等待上传">
+      <button id="recrop-btn" style="background-color: #64748b; padding: 4px; font-size:11px;" disabled type="button">重新裁剪主图</button>
+    </div>
+
+    <div class="size-row">
+      <div class="control-group">
+        <label>2. 预设区域宽 X (mm)</label>
+        <input type="number" id="stl-width" value="120" min="10" max="1000">
+      </div>
+      <div class="control-group">
+        <label>3. 预设区域高 Y (mm)</label>
+        <input type="number" id="stl-height" value="120" min="10" max="1000">
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label style="color:#b45309;">4. 单个网格开孔内径 (mm) [自动刷新]</label>
+      <input type="number" id="pixel-size" value="8" min="2" max="50">
+    </div>
+
+    <div class="control-group">
+      <label style="color:#b45309;">4b. 格栅边框/壁厚 (mm) [自动刷新]</label>
+      <input type="number" id="grid-width" value="1" min="0.2" max="10" step="0.1">
+    </div>
+
+    <div class="control-group">
+      <label style="color:#b45309;">5. 限制最终色彩数量 (0不限制) [自动刷新]</label>
+      <input type="number" id="color-count-limit" value="0" min="0" max="256">
+    </div>
+
+    <div class="control-group">
+      <label style="color:#b45309;">6. 近似颜色合并容差: <span id="color-tolerance-val">30</span> [自动刷新]</label>
+      <input type="range" id="color-tolerance" min="0" max="150" value="30">
+    </div>
+
+    <div class="control-group">
+      <label style="color:#b45309;">7. 抠图处理模式 [自动刷新]</label>
+      <select id="keep-background">
+        <option value="false" selected>去除外部背景（连通域泛洪）</option>
+        <option value="true">保留背景（完整矩形）</option>
+      </select>
+    </div>
+
+    <div class="control-group" id="tolerance-wrapper">
+      <label style="color:#b45309;">背景边缘判定容差: <span id="bg-tolerance-val">35</span> [自动刷新]</label>
+      <input type="range" id="bg-tolerance" min="5" max="150" value="35">
+    </div>
+    
+    <button id="generate-btn" disabled type="button" style="margin-top: 15px; background-color: #0284c7;">手动刷新平面预览</button>
+    <button id="export-pdf-btn" style="background-color: #ea580c;" disabled type="button">导出 A4 PDF 物料图纸单</button>
+    <button id="export-btn" style="background-color: #16a34a;" disabled type="button">导出 内径精准高度格栅 (STL)</button>
+    <button id="save-project-btn" type="button" style="background-color: #7c3aed;">保存当前设置和绘制图片</button>
+    <button id="load-project-btn" type="button" style="background-color: #0f766e;">读取保存 file</button>
+    <input type="file" id="load-project-input" accept="application/json,.json" style="display:none;">
+  </div>
+
+  <div id="viewer">
+    <div id="placeholder-text">等待上传图片并点击"手动刷新平面预览"...</div>
+    <canvas id="preview-canvas"></canvas>
+  </div>
+
+  <div id="right-panel">
+    <h2>手工编辑与色彩管理</h2>
+    
+    <div class="control-group">
+      <label style="color:#0284c7; font-weight:bold;">9. 画布手工编辑交互工具</label>
+      <div class="editor-tool-row">
+        <div style="flex:1;">
+          <label>模式</label>
+          <select id="edit-mode">
+            <option value="brush" selected>✏️ 画笔着色 (Q)</option>
+            <option value="eraser">❌ 橡皮擦除 (W)</option>
+            <option value="picker">🧪 吸管吸色 (R)</option>
+          </select>
+        </div>
+        <div style="width:70px;">
+          <label>颜色</label>
+          <input type="color" id="brush-color-picker" value="#FF0000">
+        </div>
+      </div>
+      <div class="shortcut-tip">键盘快捷键：Q - 画笔 | W - 橡皮擦 | R - 吸管</div>
+      <button id="undo-btn" style="background-color: #475569; padding: 6px; font-size: 12px; margin-top: 4px;" disabled type="button">↩️ 撤回上一步 (Ctrl+Z)</button>
+    </div>
+
+    <div class="control-group" style="border-top: 1px dashed #cbd5e1; padding-top: 10px; margin-top: 4px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+        <label style="color:#0284c7; font-weight: bold;">🎨 快捷扩展色板库</label>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <input type="color" id="palette-new-color-picker" value="#38BDF8" style="width:28px; height:24px; padding:0; border:1px solid #94a3b8; border-radius:4px; cursor:pointer;" title="调整欲添加的新颜色">
+          <button id="add-palette-color" style="margin:0; padding: 3px 6px; font-size:11px; width:auto; background-color:#0284c7; height:24px; display:inline-flex; align-items:center;" type="button" title="添加选定的颜色">➕ 添加</button>
+          <button id="toggle-palette-edit" style="margin:0; padding: 3px 6px; font-size:11px; width:auto; background-color:#64748b; height:24px; display:inline-flex; align-items:center;" type="button">⚙️ 修改</button>
+        </div>
+      </div>
+      <div id="shortcut-palette" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;"></div>
+      <div id="palette-edit-tip" style="font-size: 11px; color: #ef4444; font-weight: bold; margin-top: 4px; display: none;">ℹ️ 当前处于 [修改模式]：点击色块可重设颜色，点击右上角 × 可将其移出面板</div>
+      <div class="shortcut-tip" id="palette-normal-tip">提示：点击色块切画笔；通过上方小色块选色并点 ➕ 即可向库中追加新颜色</div>
+    </div>
+
+    <div class="control-group" style="border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+      <label>8. 调节物理格栅颜色 (全域同步渲染)</label>
+      <div class="color-picker-wrapper">
+        <input type="color" id="grid-color-picker" value="#1e293b">
+        <span id="grid-color-text" style="font-size:13px; font-family:monospace; font-weight: bold;">#1E293B</span>
+      </div>
+    </div>
+
+    <div id="stats-container">
+      <h3>物料格子统计 (点击色块/十六进制可直接选色)</h3>
+      <div id="pixel-info" style="font-size: 11px; color: #475569; margin-bottom: 4px; line-height: 1.4; font-weight: 500;">暂无数据</div>
+      
+      <div class="toggle-all-bar">
+        <input type="checkbox" id="toggle-all-colors" checked>
+        <label id="toggle-all-label" for="toggle-all-colors">全选 / 全不选所有底色</label>
+      </div>
+      
+      <div id="color-list"></div>
+    </div>
+  </div>
+
+  <div id="crop-modal">
+    <div class="crop-wrapper" id="crop-wrapper-node"></div>
+    <div class="crop-btns">
+      <button id="crop-cancel-btn" style="background-color: #ef4444;" type="button">取消</button>
+      <button id="crop-confirm-btn" style="background-color: #10b981;" type="button">确定截取区域</button>
+    </div>
+  </div>
+
+  <canvas id="hidden-canvas"></canvas>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
